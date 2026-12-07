@@ -37,6 +37,16 @@ test("curated keys must agree with their id", () => {
 	assert.throws(() => validatePack({ ...basePack(), curated: { a: { id: "b" } } }), /disagrees/);
 });
 
+test("a curated request header must be a named string", () => {
+	assert.throws(
+		() => validatePack({ ...basePack(), curated: { a: { requestHeaders: { "": "1" } } } }),
+		/no name/,
+	);
+	assert.doesNotThrow(() =>
+		validatePack({ ...basePack(), curated: { a: { requestHeaders: { "x-cmd-zdr": "1" } } } }),
+	);
+});
+
 test("an invalid non-chat regex is rejected at import time", () => {
 	assert.throws(() => validatePack({ ...basePack(), filter: { nonChatPattern: "[" } }), /regex/);
 });
@@ -82,4 +92,28 @@ test("key files need a path and at least one field", () => {
 test("a default thinking format must be one Pi can send", () => {
 	assert.throws(() => validatePack({ ...basePack(), defaultThinkingFormat: "claude-adaptive" }), /not a Pi format/);
 	assert.doesNotThrow(() => validatePack({ ...basePack(), defaultThinkingFormat: "openai" }));
+});
+
+test("quotaAuth needs a quota hook and valid key files", () => {
+	const quota = async () => [];
+	assert.throws(
+		() => validatePack({ ...basePack(), quotaAuth: { kind: "bearer", apiKeyEnv: "QUOTA_KEY" } }),
+		/quotaAuth requires hooks\.quota/,
+	);
+	assert.throws(
+		() =>
+			validatePack({
+				...basePack(),
+				hooks: { quota },
+				quotaAuth: { kind: "bearer", keyFiles: [{ path: " ", keys: ["apiKey"] }] },
+			}),
+		/quotaAuth\.keyFiles/,
+	);
+	assert.doesNotThrow(() =>
+		validatePack({
+			...basePack(),
+			hooks: { quota },
+			quotaAuth: { kind: "bearer", keyFiles: [{ path: "/tmp/quota.json", keys: ["apiKey"] }] },
+		}),
+	);
 });
